@@ -957,6 +957,8 @@ runs:
         CONFIG_CIFS_DFS_UPCALL=y
         CONFIG_KEYS=y
         CONFIG_MACVLAN=y
+        CONFIG_CGROUP_PIDS=y
+        CONFIG_CFS_BANDWIDTH=y
         EOF
         
         echo "KSUN" >> "${ARTIFACTS_FOLDER}/${OP_MODEL}_${OP_OS_VERSION}.txt"
@@ -1012,6 +1014,23 @@ runs:
         echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
         echo "KernelSU Version: $KSU_VERSION"
         echo "✅ KernelSU added (commit: ${KSU_COMMIT_SHA:0:8})"
+        echo "::endgroup::"
+
+    - name: Apply cgroup KABI patch (CFS_BANDWIDTH + CGROUP_PIDS with frozen KMI)
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "::group::Apply cgroup_limits KABI patch"
+        cd "$COMMON_KERNEL_FOLDER"
+        P="${{ github.workspace }}/cgroup_limits.patch"
+        if [ ! -f "$P" ]; then echo "::error::cgroup_limits.patch missing"; exit 1; fi
+        patch -p1 --forward --fuzz=3 < "$P"
+        if find . -name "*.rej" | grep -q .; then
+          echo "::error::cgroup_limits patch left reject files"
+          find . -name "*.rej" | head -20
+          exit 1
+        fi
+        echo "cgroup KABI patch applied cleanly"
         echo "::endgroup::"
 
     - name: Apply SUSFS Patches
@@ -2042,9 +2061,9 @@ runs:
           -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
           -e KSU_SUSFS_SUS_MAP -e KSU_SUSFS_OPEN_REDIRECT \
           -e CIFS -e CIFS_XATTR -e CIFS_POSIX -e CIFS_DFS_UPCALL -e KEYS \
-          -e MACVLAN
+          -e MACVLAN -e CGROUP_PIDS -e CFS_BANDWIDTH
         make LD="$COMMON_KERNEL_FOLDER/ld-wrapper" HOSTLD="$COMMON_KERNEL_FOLDER/ld-wrapper" O="$OUT" olddefconfig
-        for ksu_opt in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_CIFS CONFIG_CIFS_XATTR CONFIG_MACVLAN; do
+        for ksu_opt in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_SUS_MOUNT CONFIG_KSU_SUSFS_SUS_KSTAT CONFIG_CIFS CONFIG_CIFS_XATTR CONFIG_MACVLAN CONFIG_CGROUP_PIDS CONFIG_CFS_BANDWIDTH; do
           if ! grep -q "^${ksu_opt}=y" "$OUT/.config"; then
             echo "::error::HARD CHECK FAILED: ${ksu_opt} is not =y in the final .config"
             exit 1
