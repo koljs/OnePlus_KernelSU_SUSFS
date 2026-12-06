@@ -862,7 +862,7 @@ runs:
         
         if [ "${{ env.OP_SUSFS }}" = true ]; then
           echo "Using SUSFS branch/commit: $SUSFS_BRANCH"
-          if ! retry_fetch_archive "https://github.com/ShirkNeko/susfs4ksu.git" "$SUSFS_BRANCH"; then
+          if ! retry_fetch_archive "https://github.com/koljs/susfs4ksu.git" "$SUSFS_BRANCH"; then
             echo "::error::Failed to fetch SUSFS archive after multiple attempts"
             exit 1
           fi
