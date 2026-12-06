@@ -1023,7 +1023,12 @@ runs:
         echo "::group::Apply cgroup_limits KABI patch"
         cd "$COMMON_KERNEL_FOLDER"
         P="${{ github.workspace }}/cgroup_limits.patch"
+        C="${{ github.workspace }}/crc_bypass.patch"
         if [ ! -f "$P" ]; then echo "::error::cgroup_limits.patch missing"; exit 1; fi
+        if [ ! -f "$C" ]; then echo "::error::crc_bypass.patch missing"; exit 1; fi
+        # 1) bypass LKM symbol CRC checks (config change alters CRCs -> vendor modules would refuse to load)
+        patch -p1 --forward < "$C"
+        # 2) preserve KMI while enabling CFS_BANDWIDTH + CGROUP_PIDS
         patch -p1 --forward --fuzz=3 < "$P"
         if find . -name "*.rej" | grep -q .; then
           echo "::error::cgroup_limits patch left reject files"
